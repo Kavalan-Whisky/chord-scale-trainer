@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>和弦音階訓練器 Chord-Scale Trainer（調式即興）</title>
+<style>
+:root{--bg:#101820;--card:#182635;--card2:#1f3347;--ink:#eef6ff;--mut:#a7bfd6;--acc:#f59e0b;--acc2:#38bdf8;--bad:#f87171;--good:#4ade80;--line:#2c435c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:20px 16px 6px;max-width:1020px;margin:auto}
+h1{margin:0;font-size:1.5rem}
+h1 .en{color:var(--acc2);font-size:1rem;font-weight:600}
+.sub{color:var(--mut);margin:6px 0 0;font-size:.93rem}
+main{max-width:1020px;margin:auto;padding:12px 16px 30px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:1.05rem}
+label{font-size:.9rem;color:var(--mut)}
+select,input[type=number],input[type=text]{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.95rem}
+input[type=text]{width:100%}
+button{background:var(--acc);color:#1a1205;border:0;border-radius:9px;padding:9px 14px;font-size:.95rem;cursor:pointer;font-weight:600}
+button.alt{background:var(--card2);color:var(--ink);border:1px solid var(--line);font-weight:400}
+button.blue{background:#0369a1;color:#fff}
+button:active{transform:translateY(1px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px}
+.chord{background:var(--card2);border:2px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;text-align:left;color:var(--ink);font-weight:400;width:100%}
+.chord.sel{border-color:var(--acc)}
+.chord.playing{border-color:var(--good);background:#1d3a2e}
+.chord .sym{font-size:1.3rem;font-weight:800}
+.chord .roman{color:var(--acc2);font-size:.82rem}
+.chord .scale{color:var(--mut);font-size:.85rem;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border-radius:9px;padding:5px 9px;font-size:.92rem;border:1px solid var(--line);background:var(--card2);text-align:center;min-width:52px}
+.chip small{display:block;color:var(--mut);font-size:.72rem}
+.chip.root{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chip.tone{background:#274b73}
+.chip.avoid{background:#4a1f24;border-color:var(--bad);color:#fecaca}
+.chip.avoid small{color:var(--bad)}
+.chip .nm{font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;color:var(--mut)}
+.sw{display:inline-block;width:13px;height:13px;border-radius:4px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.piano{position:relative;height:160px;user-select:none;touch-action:manipulation}
+.wkey{position:absolute;top:0;height:100%;background:#f2f6fb;border:1px solid #8aa;border-radius:0 0 6px 6px;color:#456;font-size:.6rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5px;cursor:pointer}
+.bkey{position:absolute;top:0;height:60%;background:#141c26;border:1px solid #000;border-radius:0 0 5px 5px;z-index:2;cursor:pointer;color:#cfe3f5;font-size:.55rem;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px}
+.dot{width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:800;color:#101820;margin-bottom:3px}
+.dot.tone{background:var(--acc2)}
+.dot.root{background:var(--acc)}
+.dot.scale{background:#94a3b8}
+.dot.avoid{background:var(--bad);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+th{background:var(--card2);color:var(--mut)}
+.scrollx{overflow-x:auto}
+.note{color:var(--mut);font-size:.88rem}
+.warn{color:var(--bad)}
+.quizOpts{display:grid;gap:8px;margin:10px 0}
+@media(min-width:640px){.quizOpts{grid-template-columns:1fr 1fr}}
+.quizOpts button{text-align:left}
+.quizOpts button.right{background:#14532d;color:#dcfce7;border-color:var(--good)}
+.quizOpts button.wrong{background:#4a1f24;color:#fecaca;border-color:var(--bad)}
+.big{font-size:2rem;font-weight:800}
+.score{font-size:.95rem}
+.score b{color:var(--acc)}
+footer{max-width:1020px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:.83rem}
+code{background:var(--card2);padding:0 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>🎷 和弦音階訓練器 <span class="en">Chord-Scale Trainer</span></h1>
+<p class="sub">爵士即興的核心問題：「這個和弦上，該用哪個音階？」選一組和弦進行，逐一查看每個和弦的對應調式（chord-scale）、和弦音、延伸音與應避免的 avoid note，並用耳朵驗證。</p>
+</header>
+<main>
+<section class="card">
+<h2>① 選擇和弦進行</h2>
+<div class="row">
+<label>進行
+<select id="progSel"></select></label>
+<label>調性（根音）
+<select id="keySel"></select></label>
+<label>速度 BPM <input type="number" id="tempo" value="100" min="40" max="220" style="width:76px"></label>
+<button class="blue" id="btnPlayProg" type="button">▶ 播放整個進行</button>
+<button class="alt" id="btnStop" type="button">■ 停止</button>
+</div>
+<p class="note" id="progDesc"></p>
+<div id="customBox" style="display:none">
+<input type="text" id="customInput" value="Dm7 G7 Cmaj7 F#m7b5 B7alt Em7 A7 Dmaj7" aria-label="自訂和弦進行">
+<div class="row" style="margin-top:8px"><button id="btnCustom" type="button">套用自訂進行</button>
+<span class="note">以空白分隔和弦符號，支援 <code>maj7</code>、<code>m7</code>、<code>7</code>、<code>m7b5</code>、<code>7alt</code>、<code>mMaj7</code>、<code>dim7</code>、<code>7sus4</code>、<code>maj7#11</code>、<code>7#11</code> 與三和弦 <code>C</code>、<code>Am</code>。</span></div>
+</div>
+<p class="note warn" id="status"></p>
+<div class="prog" id="progGrid"></div>
+</section>
+
+<section class="card">
+<h2>② 和弦詳解 <span class="note">（點上方任一和弦卡切換）</span></h2>
+<div class="row" style="align-items:baseline">
+<span class="big" id="dSym">—</span>
+<span id="dRoman" style="color:var(--acc2)"></span>
+<span id="dType" class="note"></span>
+</div>
+<div class="row" id="scaleBtns" style="margin:8px 0"></div>
+<p style="margin:4px 0"><b id="dScaleName"></b> <span class="note" id="dScaleDesc"></span></p>
+<div class="chips" id="dNotes"></div>
+<div class="legend">
+<span><span class="sw" style="background:var(--acc)"></span>根音</span>
+<span><span class="sw" style="background:#274b73"></span>和弦音 chord tone</span>
+<span><span class="sw" style="background:var(--card2)"></span>延伸音 tension（9/11/13…）</span>
+<span><span class="sw" style="background:#4a1f24"></span>避免音 avoid note（長音會與和弦打架）</span>
+</div>
+<p class="note" id="dExplain" style="font-size:.93rem"></p>
+<div class="piano" id="piano" style="margin-top:10px" aria-label="鋼琴鍵盤音階圖"></div>
+<p class="note">鍵盤上的圓點標示音階音（橘＝根音、藍＝和弦音、灰＝延伸音、紅＝avoid）。點琴鍵可聽單音。</p>
+<div class="row">
+<button class="blue" id="btnScale" type="button">▶ 音階上下行</button>
+<button class="blue" id="btnArp" type="button">▶ 琶音 arpeggio</button>
+<button class="blue" id="btnLick" type="button">▶ 範例樂句 lick</button>
+<button class="alt" id="btnNewLick" type="button">🎲 換一句</button>
+</div>
+</section>
+
+<section class="card">
+<h2>③ 測驗模式：這個和弦該用哪個音階？</h2>
+<div class="row">
+<button id="btnQuiz" type="button">開始／下一題</button>
+<span class="score">得分 <b id="qScore">0</b> ／ <span id="qTotal">0</span>　連對 <b id="qStreak">0</b></span>
+</div>
+<div id="quizBox" style="display:none">
+<p style="margin:10px 0 0">和弦：<span class="big" id="qSym"></span>
+<button class="alt" id="btnQuizPlay" type="button">▶ 聽琶音</button></p>
+<div class="quizOpts" id="qOpts"></div>
+<p class="note" id="qFeedback" style="font-size:.95rem"></p>
+</div>
+</section>
+
+<section class="card">
+<h2>📖 和弦—音階對照總表</h2>
+<div class="scrollx"><table id="theoryTable">
+<thead><tr><th>和弦類型</th><th>範例（C 根音）</th><th>首選音階</th><th>替代音階</th><th>Avoid note</th><th>說明</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note">口訣：<b>m7 → Dorian、7 → Mixolydian、maj7 → Ionian／Lydian、m7b5 → Locrian、7alt → Altered</b>。Avoid note 不是「絕對不能彈」，而是停留長音時會與和弦音產生小二度摩擦的音；當經過音快速帶過通常沒問題。</p>
+</section>
+</main>
+<footer>
+<p><b>免責聲明（Disclaimer）</b>：本站為教育用途的樂理示範。和弦—音階對應採爵士樂常見的 chord-scale 理論整理，不同教材與樂手在替代音階與 avoid note 的取捨上可能略有差異，請以實際聽感與老師指導為準。所有運算皆在你的瀏覽器本機完成。</p>
+</footer>
+<script>
+"use strict";
+/* ============ chord-scale theory core (pure, testable) ============ */
+var LETTERS=["C","D","E","F","G","A","B"];
+var LETTER_PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+var FLAT_NAMES=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+function pc(n){return((n%12)+12)%12;}
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+var SCALES={
+ ionian:{name:"Ionian 伊奧尼亞（大調音階）",intervals:[0,2,4,5,7,9,11],desc:"大調音階本身；4 度（11）與大三度摩擦，是 maj7 的 avoid note。"},
+ dorian:{name:"Dorian 多利安",intervals:[0,2,3,5,7,9,10],desc:"小調音階但 6 度升高，色彩明亮，是 m7 的標準選擇，幾乎沒有 avoid note。"},
+ phrygian:{name:"Phrygian 弗里吉亞",intervals:[0,1,3,5,7,9,10],desc:"b2 是招牌音色，多用於小調調式氛圍或 iii 級和弦。"},
+ lydian:{name:"Lydian 利地亞",intervals:[0,2,4,6,7,9,11],desc:"#11 取代 11，完全避開 avoid note，maj7 上最夢幻的選擇。"},
+ mixolydian:{name:"Mixolydian 混合利地亞",intervals:[0,2,4,5,7,9,10],desc:"大調音階降 7 度，屬七和弦的家；11 度仍是 avoid note。"},
+ aeolian:{name:"Aeolian 伊奧利亞（自然小調）",intervals:[0,2,3,5,7,9,10],desc:"自然小調；b6 在 m7 上偏暗、易與 5 度摩擦，多用於小調主和弦氛圍。"},
+ locrian:{name:"Locrian 洛克里亞",intervals:[0,1,3,5,6,8,10],desc:"m7b5 的標準音階；b9 與根音小二度摩擦，長音需小心。"},
+ locrianNat2:{name:"Locrian ♮2（半減音階）",intervals:[0,2,3,5,6,8,10],desc:"把 Locrian 的 b9 升為自然 9，旋律更順，是 m7b5 的熱門替代。"},
+ melodicMinor:{name:"Melodic Minor 旋律小調（上行）",intervals:[0,2,3,5,7,9,11],desc:"小三度＋大七度，mMaj7 的專屬音階，也是許多爵士音階的母音階。"},
+ lydianDominant:{name:"Lydian Dominant 利地亞屬音階",intervals:[0,2,4,6,7,9,10],desc:"#11＋b7，屬七上無 avoid note，常用於非解決型屬七（如 bII7、IV7）。"},
+ altered:{name:"Altered 變化音階",intervals:[0,1,3,4,6,8,10],desc:"b9、#9、#11、b13 全包，是 V7alt 解決回主和弦前的最強張力。"},
+ wholeHalfDim:{name:"Whole-Half Diminished 全半減音階",intervals:[0,2,3,5,6,8,9,11],desc:"八音對稱音階，dim7 的標準選擇，每個和弦音都是根音的對稱點。"},
+ halfWholeDim:{name:"Half-Whole Diminished 半全減音階",intervals:[0,1,3,4,6,7,9,10],desc:"八音對稱音階，常用於帶 b9 的屬七（V7b9）。"},
+ harmonicMinor:{name:"Harmonic Minor 和聲小調",intervals:[0,2,3,5,7,8,11],desc:"b6＋大七度，小調古典色彩濃厚。"},
+ phrygianDominant:{name:"Phrygian Dominant 弗里吉亞屬音階",intervals:[0,1,4,5,7,8,10],desc:"和聲小調的第五調式，小調 V7 的經典選擇，帶 b9 與 b13。"}
+};
+/* avoid: intervals (from root) that clash over the PRIMARY scale.
+   AVOID_OVERRIDE handles alternative scales with different avoid notes. */
+var CHORD_TYPES={
+ "maj7":{suffix:"maj7",name:"大七和弦",tones:[0,4,7,11],primary:"ionian",alts:["lydian"],avoid:[5],
+   explain:"Ionian 的 11 度（4 度音）與和弦大三度小二度摩擦，是經典 avoid note；改用 Lydian（#11）即可完全避開。"},
+ "maj7#11":{suffix:"maj7#11",name:"大七升十一和弦",tones:[0,4,6,11],primary:"lydian",alts:[],avoid:[],
+   explain:"和弦本身已含 #11，直接用 Lydian，沒有 avoid note。"},
+ "maj":{suffix:"",name:"大三和弦",tones:[0,4,7],primary:"ionian",alts:["lydian"],avoid:[5],
+   explain:"大三和弦上用 Ionian；11 度與大三度摩擦，長音避免，或改 Lydian。"},
+ "m7":{suffix:"m7",name:"小七和弦",tones:[0,3,7,10],primary:"dorian",alts:["aeolian"],avoid:[],
+   explain:"Dorian 的自然 6 度是招牌亮點，整條音階都可用；Aeolian 的 b6 較暗，多保留給小調主和弦。"},
+ "m":{suffix:"m",name:"小三和弦",tones:[0,3,7],primary:"dorian",alts:["aeolian"],avoid:[],
+   explain:"小三和弦可用 Dorian（明亮）或 Aeolian（憂鬱），看曲風氛圍。"},
+ "mMaj7":{suffix:"mMaj7",name:"小大七和弦",tones:[0,3,7,11],primary:"melodicMinor",alts:[],avoid:[],
+   explain:"小三度＋大七度只有旋律小調同時具備，是小調主和弦的電影感音色。"},
+ "7":{suffix:"7",name:"屬七和弦",tones:[0,4,7,10],primary:"mixolydian",alts:["lydianDominant"],avoid:[5],
+   explain:"Mixolydian 是屬七的家；11 度與大三度摩擦為 avoid note。非解決型屬七可改 Lydian Dominant（#11）。"},
+ "7#11":{suffix:"7#11",name:"屬七升十一和弦",tones:[0,4,6,10],primary:"lydianDominant",alts:[],avoid:[],
+   explain:"#11 已寫進和弦，用 Lydian Dominant，沒有 avoid note。"},
+ "7sus4":{suffix:"7sus4",name:"屬七掛留四和弦",tones:[0,5,7,10],primary:"mixolydian",alts:[],avoid:[4],
+   explain:"sus4 和弦沒有三度，音階裡的大三度（3）會與掛留的 4 度打架，是這裡的 avoid note。"},
+ "7alt":{suffix:"7alt",name:"變化屬七和弦",tones:[0,4,10],primary:"altered",alts:[],avoid:[],
+   explain:"Altered 音階把 5 度和 9 度全部變化（b9/#9/#11/b13），每個延伸音都在製造解決回主和弦的張力。"},
+ "m7b5":{suffix:"m7b5",name:"半減七和弦",tones:[0,3,6,10],primary:"locrian",alts:["locrianNat2"],avoid:[1],
+   explain:"Locrian 的 b9 與根音小二度摩擦，長音小心；Locrian ♮2 把它升成自然 9，旋律更流暢。"},
+ "dim7":{suffix:"dim7",name:"減七和弦",tones:[0,3,6,9],primary:"wholeHalfDim",alts:[],avoid:[],
+   explain:"全半減音階八個音對稱分布，和弦音與延伸音交替出現，沒有 avoid note。"}
+};
+var AVOID_OVERRIDE={"maj7:lydian":[],"maj:lydian":[],"7:lydianDominant":[],
+  "m7:aeolian":[8],"m:aeolian":[8],"m7b5:locrianNat2":[]};
+
+function parseRoot(name){
+  var m=String(name).match(/^([A-G])(#|b)?$/);
+  if(!m)throw new Error("無法解析的根音："+name);
+  var p=LETTER_PC[m[1]];
+  if(m[2]==="#")p+=1;else if(m[2]==="b")p-=1;
+  return pc(p);
+}
+var SUFFIX_ALIASES={"":"maj","maj":"maj","M":"maj","m":"m","min":"m","-":"m",
+ "maj7":"maj7","M7":"maj7","ma7":"maj7","Δ7":"maj7","maj7#11":"maj7#11","M7#11":"maj7#11",
+ "m7":"m7","min7":"m7","-7":"m7","mMaj7":"mMaj7","mmaj7":"mMaj7","mM7":"mMaj7",
+ "7":"7","7#11":"7#11","7sus4":"7sus4","7sus":"7sus4","sus7":"7sus4",
+ "7alt":"7alt","alt":"7alt","7altered":"7alt",
+ "m7b5":"m7b5","ø7":"m7b5","ø":"m7b5","dim7":"dim7","o7":"dim7","°7":"dim7"};
+function parseChord(symbol){
+  var m=String(symbol).trim().match(/^([A-G])(#|b)?(.*)$/);
+  if(!m)throw new Error("無法解析的和弦："+symbol);
+  var type=SUFFIX_ALIASES[m[3]];
+  if(!type)throw new Error("不支援的和弦類型："+symbol);
+  var rootName=m[1]+(m[2]||"");
+  return makeChord(rootName,type,"");
+}
+function makeChord(rootName,type,roman){
+  var t=CHORD_TYPES[type];
+  if(!t)throw new Error("未知和弦類型："+type);
+  return{rootName:rootName,rootPc:parseRoot(rootName),type:type,
+    symbol:rootName+t.suffix,roman:roman||""};
+}
+function parseProgression(text){
+  return String(text||"").split(/[\s,，、]+/)
+    .filter(function(s){return s&&s!=="|"&&s!=="｜";})
+    .map(parseChord);
+}
+/* Spell a 7-note scale with successive letter names (real notation spelling);
+   8-note diminished scales fall back to flat pitch-class names. */
+function spellScale(rootName,scaleId){
+  var intervals=SCALES[scaleId].intervals,rootPc=parseRoot(rootName);
+  if(intervals.length!==7)
+    return intervals.map(function(iv){return FLAT_NAMES[pc(rootPc+iv)];});
+  var start=LETTERS.indexOf(rootName[0]);
+  return intervals.map(function(iv,i){
+    var letter=LETTERS[(start+i)%7];
+    var diff=pc(rootPc+iv-LETTER_PC[letter]);
+    if(diff>6)diff-=12;
+    /* exotic roots can force double accidentals; respell those enharmonically */
+    if(Math.abs(diff)>1)return FLAT_NAMES[pc(rootPc+iv)];
+    var acc=diff>0?new Array(diff+1).join("#"):diff<0?new Array(-diff+1).join("b"):"";
+    return letter+acc;
+  });
+}
+function avoidIntervals(type,scaleId){
+  var key=type+":"+scaleId;
+  if(Object.prototype.hasOwnProperty.call(AVOID_OVERRIDE,key))return AVOID_OVERRIDE[key].slice();
+  var t=CHORD_TYPES[type];
+  return scaleId===t.primary?t.avoid.slice():[];
+}
+function degreeLabel(interval,type){
+  var tones=CHORD_TYPES[type].tones;
+  if(tones.indexOf(interval)>=0){
+    if(interval===6)return(type==="m7b5"||type==="dim7")?"b5":"#11";
+    return{0:"1",3:"b3",4:"3",5:"4(sus)",7:"5",9:"6",10:"b7",11:"7"}[interval]||String(interval);
+  }
+  return{1:"b9",2:"9",3:"#9",5:"11",6:"#11",8:"b13",9:"13"}[interval]||String(interval);
+}
+/* Full chord-scale analysis for one chord (optionally a chosen scale). */
+function chordScale(chord,scaleId){
+  var t=CHORD_TYPES[chord.type];
+  var sid=scaleId||t.primary;
+  var intervals=SCALES[sid].intervals.slice();
+  var avoid=avoidIntervals(chord.type,sid);
+  var names=spellScale(chord.rootName,sid);
+  return{
+    chord:chord,scaleId:sid,scaleName:SCALES[sid].name,scaleDesc:SCALES[sid].desc,
+    intervals:intervals,
+    pcs:intervals.map(function(iv){return pc(chord.rootPc+iv);}),
+    names:names,
+    avoidIntervals:avoid,
+    avoidPcs:avoid.map(function(iv){return pc(chord.rootPc+iv);}),
+    chordTonePcs:t.tones.map(function(iv){return pc(chord.rootPc+iv);}),
+    notes:intervals.map(function(iv,i){
+      return{name:names[i],interval:iv,pc:pc(chord.rootPc+iv),
+        degree:degreeLabel(iv,chord.type),
+        isRoot:iv===0,isChordTone:t.tones.indexOf(iv)>=0,
+        isAvoid:avoid.indexOf(iv)>=0};
+    })
+  };
+}
+function baseMidi(rootPc){return 60+pc(rootPc);}
+function scaleMidi(chord,scaleId,upDown){
+  var iv=SCALES[scaleId||CHORD_TYPES[chord.type].primary].intervals;
+  var up=iv.map(function(x){return baseMidi(chord.rootPc)+x;}).concat([baseMidi(chord.rootPc)+12]);
+  if(!upDown)return up;
+  return up.concat(up.slice(0,-1).reverse());
+}
+function arpeggioMidi(chord){
+  var b=baseMidi(chord.rootPc);
+  return CHORD_TYPES[chord.type].tones.map(function(iv){return b+iv;}).concat([b+12]);
+}
+/* Example lick: deterministic pattern over non-avoid scale tones. */
+var LICK_PATTERNS=[[0,2,1,3,4,3,2,1],[4,3,2,1,2,3,1,0],[0,1,3,2,4,5,4,3],[5,4,3,4,2,1,2,0]];
+function makeLick(chord,seed){
+  var rng=mulberry32(seed===undefined?1:seed);
+  var cs=chordScale(chord);
+  var pool=cs.notes.filter(function(n){return !n.isAvoid;})
+    .map(function(n){return n.interval;});
+  var extended=pool.concat(pool.map(function(iv){return iv+12;}));
+  var pat=LICK_PATTERNS[Math.floor(rng()*LICK_PATTERNS.length)];
+  var b=baseMidi(chord.rootPc);
+  return pat.map(function(idx){
+    return b+extended[Math.min(idx,extended.length-1)];
+  });
+}
+/* Progressions defined by letter-offset + semitone-offset from the key root,
+   so transposition spells chord roots correctly in every key. */
+var PROGRESSIONS=[
+{id:"251",name:"ii–V–I（大調）",defaultKey:"C",
+ desc:"爵士最常見的進行：小七（Dorian）→ 屬七（Mixolydian）→ 大七（Ionian／Lydian）。",
+ chords:[{lo:1,so:2,type:"m7",roman:"ii7"},{lo:4,so:7,type:"7",roman:"V7"},{lo:0,so:0,type:"maj7",roman:"Imaj7"}]},
+{id:"251m",name:"iiø–V–i（小調）",defaultKey:"C",
+ desc:"小調版 ii–V–i：半減七（Locrian）→ 變化屬七（Altered）→ 小大七（旋律小調），張力拉滿再釋放。",
+ chords:[{lo:1,so:2,type:"m7b5",roman:"iiø7"},{lo:4,so:7,type:"7alt",roman:"V7alt"},{lo:0,so:0,type:"mMaj7",roman:"i(maj7)"}]},
+{id:"rhythm",name:"Rhythm Changes（A 段簡化）",defaultKey:"Bb",
+ desc:"源自 Gershwin《I Got Rhythm》的經典進行：I–VI7–ii–V 循環，VI7 是次屬七，用 Mixolydian。",
+ chords:[{lo:0,so:0,type:"maj7",roman:"Imaj7"},{lo:5,so:9,type:"7",roman:"VI7"},
+         {lo:1,so:2,type:"m7",roman:"ii7"},{lo:4,so:7,type:"7",roman:"V7"},
+         {lo:0,so:0,type:"maj7",roman:"Imaj7"},{lo:5,so:9,type:"7",roman:"VI7"},
+         {lo:1,so:2,type:"m7",roman:"ii7"},{lo:4,so:7,type:"7",roman:"V7"}]},
+{id:"blues",name:"爵士藍調 12 小節（簡化）",defaultKey:"F",
+ desc:"屬七和弦大本營：I7、IV7 都用 Mixolydian，後段 ii–V 回頭；注意 #IVdim7 的減音階。",
+ chords:[{lo:0,so:0,type:"7",roman:"I7"},{lo:3,so:5,type:"7",roman:"IV7"},
+         {lo:0,so:0,type:"7",roman:"I7"},{lo:0,so:0,type:"7",roman:"I7"},
+         {lo:3,so:5,type:"7",roman:"IV7"},{lo:3,so:6,type:"dim7",roman:"#IVdim7"},
+         {lo:0,so:0,type:"7",roman:"I7"},{lo:5,so:9,type:"7",roman:"VI7"},
+         {lo:1,so:2,type:"m7",roman:"ii7"},{lo:4,so:7,type:"7",roman:"V7"},
+         {lo:0,so:0,type:"7",roman:"I7"},{lo:4,so:7,type:"7",roman:"V7"}]},
+{id:"modal",name:"調式 vamp（So What 風格）",defaultKey:"D",
+ desc:"Miles Davis《So What》式調式爵士：長時間停在 Dorian，再整體升半音。沒有功能進行，只有音階色彩。",
+ chords:[{lo:0,so:0,type:"m7",roman:"Im7"},{lo:0,so:0,type:"m7",roman:"Im7"},
+         {lo:1,so:1,type:"m7",roman:"bIIm7"},{lo:1,so:1,type:"m7",roman:"bIIm7"}]},
+{id:"andalusian",name:"安達魯西亞進行 i–VII–VI–V",defaultKey:"A",
+ desc:"佛朗明哥經典下行：小調氛圍，最後 V7 用 Phrygian Dominant 的 b9 味道（本表以 Mixolydian 為首選，可自行對照）。",
+ chords:[{lo:0,so:0,type:"m7",roman:"im7"},{lo:6,so:10,type:"7",roman:"VII7"},
+         {lo:5,so:8,type:"maj7",roman:"VImaj7"},{lo:4,so:7,type:"7",roman:"V7"}]},
+{id:"custom",name:"自訂進行",defaultKey:"C",desc:"輸入自己的和弦符號序列。",chords:[]}
+];
+var KEYS=["C","F","Bb","Eb","Ab","G","D","A","E"];
+function spellRoot(keyName,letterOffset,semitoneOffset){
+  var letter=LETTERS[(LETTERS.indexOf(keyName[0])+letterOffset)%7];
+  var target=pc(parseRoot(keyName)+semitoneOffset);
+  var diff=pc(target-LETTER_PC[letter]);
+  if(diff>6)diff-=12;
+  var acc=diff>0?new Array(diff+1).join("#"):diff<0?new Array(-diff+1).join("b"):"";
+  var name=letter+acc;
+  /* double accidentals and Fb/E#/Cb/B# roots are impractical on a chart:
+     respell enharmonically (e.g. modal vamp in Ab: Bbb -> A) */
+  if(Math.abs(diff)>1||["Fb","E#","Cb","B#"].indexOf(name)>=0)
+    return FLAT_NAMES[target];
+  return name;
+}
+function buildProgression(progId,keyName){
+  var prog=PROGRESSIONS.filter(function(p){return p.id===progId;})[0];
+  if(!prog)throw new Error("未知進行："+progId);
+  return prog.chords.map(function(c){
+    return makeChord(spellRoot(keyName,c.lo,c.so),c.type,c.roman);
+  });
+}
+/* Quiz: one chord, 4 scale options, exactly one acceptable option present. */
+var QUIZ_TYPES=["maj7","m7","7","m7b5","7alt","mMaj7","dim7","7sus4"];
+var QUIZ_ROOTS=["C","F","Bb","Eb","G","D","A","E","Ab"];
+function acceptableScales(type){
+  var t=CHORD_TYPES[type];
+  return[t.primary].concat(t.alts);
+}
+function shuffle(arr,rng){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){var j=Math.floor(rng()*(i+1));var tmp=a[i];a[i]=a[j];a[j]=tmp;}
+  return a;
+}
+function makeQuiz(seed){
+  var rng=typeof seed==="function"?seed:mulberry32(seed===undefined?1:seed);
+  var type=QUIZ_TYPES[Math.floor(rng()*QUIZ_TYPES.length)];
+  var root=QUIZ_ROOTS[Math.floor(rng()*QUIZ_ROOTS.length)];
+  var chord=makeChord(root,type,"");
+  var acceptable=acceptableScales(type);
+  var pool=Object.keys(SCALES).filter(function(id){return acceptable.indexOf(id)<0;});
+  var distractors=shuffle(pool,rng).slice(0,3);
+  var options=shuffle([CHORD_TYPES[type].primary].concat(distractors),rng);
+  return{chord:chord,options:options,answer:CHORD_TYPES[type].primary,acceptable:acceptable};
+}
+function checkQuiz(quiz,choiceId){return quiz.acceptable.indexOf(choiceId)>=0;}
+</script>
+<script>
+"use strict";
+/* ============ UI + WebAudio ============ */
+var $=function(id){return document.getElementById(id);};
+var state={chords:[],selected:0,scaleId:null,lickSeed:7,
+  quiz:null,quizAnswered:false,score:0,total:0,streak:0};
+var audioCtx=null,playTimers=[],playingNodes=[];
+function ensureAudio(){
+  if(audioCtx)return audioCtx;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    audioCtx=new AC();
+  }catch(e){return null;}
+  return audioCtx;
+}
+function midiToFreq(m){return 440*Math.pow(2,(m-69)/12);}
+function stopPlayback(){
+  playTimers.forEach(clearTimeout);playTimers=[];
+  playingNodes.forEach(function(n){try{n.stop();}catch(e){}});
+  playingNodes=[];
+  document.querySelectorAll(".chord.playing").forEach(function(c){c.classList.remove("playing");});
+}
+/* Play a midi sequence; each note gets `beats` beats. Returns false w/o WebAudio. */
+function playMidi(midis,opts){
+  opts=opts||{};
+  var tempo=opts.tempo||100,beat=60/tempo,beats=opts.beats||0.5;
+  var ctx=ensureAudio();
+  stopPlayback();
+  if(!ctx){
+    $("status").textContent="⚠️ 此瀏覽器不支援 WebAudio，無法播放聲音。";
+    return false;
+  }
+  if(ctx.state==="suspended"&&ctx.resume)ctx.resume();
+  var t=ctx.currentTime+0.06,elapsed=0;
+  midis.forEach(function(m,i){
+    var dur=beats*beat;
+    var osc=ctx.createOscillator(),g=ctx.createGain();
+    osc.type="triangle";osc.frequency.value=midiToFreq(m);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.3,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur*0.95);
+    osc.connect(g);g.connect(ctx.destination);
+    osc.start(t);osc.stop(t+dur);
+    playingNodes.push(osc);
+    if(opts.onNote)(function(idx,ms){
+      playTimers.push(setTimeout(function(){opts.onNote(idx);},ms));
+    })(i,elapsed*1000+60);
+    t+=dur;elapsed+=dur;
+  });
+  if(opts.onEnd)playTimers.push(setTimeout(opts.onEnd,elapsed*1000+150));
+  return true;
+}
+function tempo(){return parseInt($("tempo").value,10)||100;}
+function currentChord(){return state.chords[state.selected];}
+function renderProgression(){
+  var grid=$("progGrid");grid.innerHTML="";
+  state.chords.forEach(function(ch,i){
+    var b=document.createElement("button");
+    b.type="button";b.className="chord"+(i===state.selected?" sel":"");
+    b.innerHTML='<div class="sym"></div><div class="roman"></div><div class="scale"></div>';
+    b.querySelector(".sym").textContent=ch.symbol;
+    b.querySelector(".roman").textContent=ch.roman||CHORD_TYPES[ch.type].name;
+    b.querySelector(".scale").textContent=ch.rootName+" "+SCALES[CHORD_TYPES[ch.type].primary].name.split(" ")[0];
+    b.addEventListener("click",function(){
+      state.selected=i;state.scaleId=null;renderProgression();renderDetail();
+    });
+    grid.appendChild(b);
+  });
+}
+function renderDetail(){
+  var ch=currentChord();if(!ch)return;
+  var t=CHORD_TYPES[ch.type];
+  if(!state.scaleId)state.scaleId=t.primary;
+  var cs=chordScale(ch,state.scaleId);
+  $("dSym").textContent=ch.symbol;
+  $("dRoman").textContent=ch.roman;
+  $("dType").textContent=t.name;
+  var btns=$("scaleBtns");btns.innerHTML="";
+  [t.primary].concat(t.alts).forEach(function(sid,i){
+    var b=document.createElement("button");b.type="button";
+    b.className=sid===state.scaleId?"":"alt";
+    b.textContent=(i===0?"首選：":"替代：")+ch.rootName+" "+SCALES[sid].name;
+    b.addEventListener("click",function(){state.scaleId=sid;renderDetail();});
+    btns.appendChild(b);
+  });
+  $("dScaleName").textContent=ch.rootName+" "+cs.scaleName;
+  $("dScaleDesc").textContent=cs.scaleDesc;
+  var box=$("dNotes");box.innerHTML="";
+  cs.notes.forEach(function(n){
+    var d=document.createElement("span");
+    d.className="chip"+(n.isAvoid?" avoid":n.isRoot?" root":n.isChordTone?" tone":"");
+    d.innerHTML='<span class="nm"></span><small></small>';
+    d.querySelector(".nm").textContent=n.name;
+    d.querySelector("small").textContent=n.degree+(n.isAvoid?" avoid":n.isChordTone?" 和弦音":"");
+    box.appendChild(d);
+  });
+  $("dExplain").textContent=t.explain;
+  renderPiano(cs);
+}
+function renderPiano(cs){
+  var piano=$("piano");piano.innerHTML="";
+  var byPc={};
+  cs.notes.forEach(function(n){byPc[n.pc]=n;});
+  var lo=60,hi=83,whites=[];
+  for(var m=lo;m<=hi;m++)if([0,2,4,5,7,9,11].indexOf(m%12)>=0)whites.push(m);
+  var wPct=100/whites.length;
+  function dotFor(midi){
+    var n=byPc[pc(midi)];
+    if(!n)return null;
+    var d=document.createElement("span");
+    d.className="dot "+(n.isAvoid?"avoid":n.isRoot?"root":n.isChordTone?"tone":"scale");
+    d.textContent=n.isAvoid?"!":n.degree.replace("(sus)","");
+    d.title=n.name+"（"+n.degree+"）";
+    return d;
+  }
+  whites.forEach(function(m,i){
+    var k=document.createElement("div");
+    k.className="wkey";k.style.left=(i*wPct)+"%";k.style.width=wPct+"%";
+    var d=dotFor(m);if(d)k.appendChild(d);
+    var lab=document.createElement("span");
+    lab.textContent=FLAT_NAMES[pc(m)]+(m%12===0?(Math.floor(m/12)-1):"");
+    k.appendChild(lab);
+    k.addEventListener("click",function(){playMidi([m],{tempo:tempo(),beats:1});});
+    piano.appendChild(k);
+  });
+  var wi=0;
+  for(var m2=lo;m2<=hi;m2++){
+    if([0,2,4,5,7,9,11].indexOf(m2%12)>=0){wi++;continue;}
+    var b=document.createElement("div");
+    b.className="bkey";
+    b.style.left=(wi*wPct-wPct*0.3)+"%";b.style.width=(wPct*0.6)+"%";
+    var d2=dotFor(m2);if(d2)b.appendChild(d2);
+    b.addEventListener("click",function(mm){return function(){
+      playMidi([mm],{tempo:tempo(),beats:1});};}(m2));
+    piano.appendChild(b);
+  }
+}
+function loadProgression(){
+  var progId=$("progSel").value;
+  var prog=PROGRESSIONS.filter(function(p){return p.id===progId;})[0];
+  $("progDesc").textContent=prog.desc;
+  $("customBox").style.display=progId==="custom"?"block":"none";
+  $("keySel").disabled=progId==="custom";
+  $("status").textContent="";
+  try{
+    state.chords=progId==="custom"
+      ?parseProgression($("customInput").value)
+      :buildProgression(progId,$("keySel").value);
+  }catch(e){
+    $("status").textContent="⚠️ "+e.message;state.chords=[];
+  }
+  state.selected=0;state.scaleId=null;
+  renderProgression();renderDetail();
+}
+function playProgression(){
+  if(state.chords.length===0)return;
+  var seq=[],marks=[];
+  state.chords.forEach(function(ch,i){
+    arpeggioMidi(ch).forEach(function(m){seq.push(m);marks.push(i);});
+  });
+  playMidi(seq,{tempo:tempo(),beats:0.5,
+    onNote:function(i){
+      document.querySelectorAll(".chord").forEach(function(c,j){
+        c.classList.toggle("playing",j===marks[i]);
+      });
+    },
+    onEnd:stopPlayback});
+}
+function newQuiz(){
+  state.quiz=makeQuiz(Math.floor(Math.random()*1000000));
+  state.quizAnswered=false;
+  $("quizBox").style.display="block";
+  $("qSym").textContent=state.quiz.chord.symbol;
+  $("qFeedback").textContent="";
+  var box=$("qOpts");box.innerHTML="";
+  state.quiz.options.forEach(function(sid){
+    var b=document.createElement("button");b.type="button";b.className="alt";
+    b.textContent=state.quiz.chord.rootName+" "+SCALES[sid].name;
+    b.addEventListener("click",function(){answerQuiz(sid,b);});
+    box.appendChild(b);
+  });
+}
+function answerQuiz(sid,btn){
+  if(state.quizAnswered)return;
+  state.quizAnswered=true;state.total++;
+  var ok=checkQuiz(state.quiz,sid);
+  if(ok){state.score++;state.streak++;btn.classList.add("right");}
+  else{state.streak=0;btn.classList.add("wrong");}
+  Array.prototype.forEach.call($("qOpts").children,function(b,i){
+    if(state.quiz.options[i]===state.quiz.answer)b.classList.add("right");
+  });
+  var ch=state.quiz.chord,t=CHORD_TYPES[ch.type];
+  $("qFeedback").textContent=(ok?"✅ 答對了！":"❌ 不對。")+
+    ch.symbol+"（"+t.name+"）首選 "+ch.rootName+" "+SCALES[t.primary].name+"。"+t.explain;
+  $("qScore").textContent=state.score;
+  $("qTotal").textContent=state.total;
+  $("qStreak").textContent=state.streak;
+}
+function renderTheoryTable(){
+  var tb=document.querySelector("#theoryTable tbody");
+  Object.keys(CHORD_TYPES).forEach(function(type){
+    var t=CHORD_TYPES[type];
+    var ex=makeChord("C",type,"");
+    var cs=chordScale(ex);
+    var avoidNames=cs.notes.filter(function(n){return n.isAvoid;})
+      .map(function(n){return n.name+"（"+n.degree+"）";}).join("、")||"無";
+    var tr=document.createElement("tr");
+    [t.name,ex.symbol,SCALES[t.primary].name,
+     t.alts.map(function(a){return SCALES[a].name;}).join("、")||"—",
+     avoidNames,t.explain].forEach(function(txt){
+      var td=document.createElement("td");td.textContent=txt;tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+}
+function init(){
+  var ps=$("progSel");
+  PROGRESSIONS.forEach(function(p){
+    var o=document.createElement("option");o.value=p.id;o.textContent=p.name;ps.appendChild(o);
+  });
+  var ks=$("keySel");
+  KEYS.forEach(function(k){
+    var o=document.createElement("option");o.value=k;o.textContent=k+" 調";ks.appendChild(o);
+  });
+  ps.addEventListener("change",function(){
+    var prog=PROGRESSIONS.filter(function(p){return p.id===ps.value;})[0];
+    if(KEYS.indexOf(prog.defaultKey)>=0)ks.value=prog.defaultKey;
+    loadProgression();
+  });
+  ks.addEventListener("change",loadProgression);
+  $("btnCustom").addEventListener("click",loadProgression);
+  $("btnPlayProg").addEventListener("click",playProgression);
+  $("btnStop").addEventListener("click",stopPlayback);
+  $("btnScale").addEventListener("click",function(){
+    var ch=currentChord();if(ch)playMidi(scaleMidi(ch,state.scaleId,true),{tempo:tempo(),beats:0.5});
+  });
+  $("btnArp").addEventListener("click",function(){
+    var ch=currentChord();if(ch)playMidi(arpeggioMidi(ch),{tempo:tempo(),beats:0.5});
+  });
+  $("btnLick").addEventListener("click",function(){
+    var ch=currentChord();if(ch)playMidi(makeLick(ch,state.lickSeed),{tempo:tempo(),beats:0.5});
+  });
+  $("btnNewLick").addEventListener("click",function(){
+    state.lickSeed=Math.floor(Math.random()*100000);
+    var ch=currentChord();if(ch)playMidi(makeLick(ch,state.lickSeed),{tempo:tempo(),beats:0.5});
+  });
+  $("btnQuiz").addEventListener("click",newQuiz);
+  $("btnQuizPlay").addEventListener("click",function(){
+    if(state.quiz)playMidi(arpeggioMidi(state.quiz.chord),{tempo:tempo(),beats:0.5});
+  });
+  renderTheoryTable();
+  loadProgression();
+}
+window.__app={
+  SCALES:SCALES,CHORD_TYPES:CHORD_TYPES,PROGRESSIONS:PROGRESSIONS,KEYS:KEYS,
+  pc:pc,mulberry32:mulberry32,parseRoot:parseRoot,parseChord:parseChord,
+  makeChord:makeChord,parseProgression:parseProgression,spellScale:spellScale,
+  spellRoot:spellRoot,avoidIntervals:avoidIntervals,degreeLabel:degreeLabel,
+  chordScale:chordScale,scaleMidi:scaleMidi,arpeggioMidi:arpeggioMidi,
+  makeLick:makeLick,buildProgression:buildProgression,
+  acceptableScales:acceptableScales,makeQuiz:makeQuiz,checkQuiz:checkQuiz,
+  playMidi:playMidi,stopPlayback:stopPlayback,
+  getState:function(){return state;}
+};
+init();
+</script>
+</body>
+</html>
